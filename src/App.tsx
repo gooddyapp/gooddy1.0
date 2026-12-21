@@ -20,6 +20,7 @@ import { startCloudSync } from "@/lib/cloud";
 import { shouldAutoShowCheckIn } from "@/lib/checkIn";
 import { LOCALE_TAGS } from "@/i18n";
 import { AdBanner } from "@/components/AdBanner";
+import { PasswordRecovery } from "@/components/PasswordRecovery";
 import { ageFromBirthday, MIN_SIGNUP_AGE } from "@/lib/age";
 
 export type Theme = "light" | "dark";
@@ -145,6 +146,8 @@ export default function App() {
   }, [onboardingComplete, checkInSnapshot, checkInEvaluated]);
 
   return (
+    <>
+    <PasswordRecovery />
     <ConsentGate>
       <div className="min-h-dvh bg-secondary">
         <div className="mx-auto flex min-h-dvh w-full max-w-[390px] flex-col bg-background text-foreground shadow-[0_8px_24px_-12px_rgba(28,10,16,0.25)]">
@@ -184,5 +187,6 @@ export default function App() {
         {bodyLogOpen ? <BodyLogScreen onClose={() => setBodyLogOpen(false)} /> : null}
       </div>
     </ConsentGate>
+    </>
   );
 }

@@ -12,6 +12,26 @@ export function authRedirectTo(): string {
 
 let applyingRemote = false;
 let pushTimer: number | null = null;
+const recoveryWaiters = new Set<() => void>();
+
+export function subscribePasswordRecovery(cb: () => void): () => void {
+  recoveryWaiters.add(cb);
+  if (recoveryPending) cb();
+  return () => recoveryWaiters.delete(cb);
+}
+
+let recoveryPending = false;
+
+function notifyPasswordRecovery() {
+  recoveryPending = true;
+  recoveryWaiters.forEach((cb) => cb());
+}
+
+if (supabase) {
+  supabase.auth.onAuthStateChange((event) => {
+    if (event === "PASSWORD_RECOVERY") notifyPasswordRecovery();
+  });
+}
 
 function persistedState(): AppData {
   const state = useAppStore.getState();
@@ -163,7 +183,11 @@ async function completeAuthFromUrl(url: string) {
     access_token: accessToken,
     refresh_token: refreshToken,
   });
-  if (!error) await pullOrPush();
+  if (!error) {
+    await pullOrPush();
+    const type = parsed.searchParams.get("type") ?? hash.get("type");
+    if (type === "recovery") notifyPasswordRecovery();
+  }
 }
 
 export function startCloudSync(): () => void {
@@ -171,7 +195,10 @@ export function startCloudSync(): () => void {
   void pullOrPush();
   const unsubStore = useAppStore.subscribe(() => schedulePush());
   const { data } = supabase.auth.onAuthStateChange((event) => {
-    if (event === "SIGNED_IN" || event === "INITIAL_SESSION") void pullOrPush();
+    if (event === "PASSWORD_RECOVERY") notifyPasswordRecovery();
+    if (event === "SIGNED_IN" || event === "INITIAL_SESSION" || event === "PASSWORD_RECOVERY") {
+      void pullOrPush();
+    }
   });
   let removeDeepLink: (() => void) | null = null;
   if (Capacitor.isNativePlatform()) {
@@ -208,4 +235,18 @@ export async function wipeCloudAndSignOut() {
 export async function signOutCloud() {
   if (!supabase) return;
   await supabase.auth.signOut();
+}
+
+export async function sendPasswordReset(email: string): Promise<string | null> {
+  if (!supabase) return "Supabase is not configured.";
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: authRedirectTo(),
+  });
+  return error ? error.message : null;
+}
+
+export async function updatePassword(password: string): Promise<string | null> {
+  if (!supabase) return "Supabase is not configured.";
+  const { error } = await supabase.auth.updateUser({ password });
+  return error ? error.message : null;
 }

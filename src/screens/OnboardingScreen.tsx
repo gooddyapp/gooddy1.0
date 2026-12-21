@@ -35,7 +35,7 @@ import { cn } from "@/lib/utils";
 import { LegalSheet } from "@/components/LegalSheet";
 import type { LegalKind } from "@/content/legal";
 import { supabaseConfigured } from "@/lib/supabase";
-import { signInOrUp } from "@/lib/cloud";
+import { sendPasswordReset, signInOrUp } from "@/lib/cloud";
 
 const QUESTION_STEPS = 4;
 
@@ -123,7 +123,10 @@ export function OnboardingScreen() {
   const [marketing, setMarketing] = useState(profile.marketingOptIn);
   const [legal, setLegal] = useState<LegalKind | null>(null);
   const [password, setPassword] = useState("");
-  const [haveAccount, setHaveAccount] = useState(false);
+  const [gate, setGate] = useState<"choose" | "signin" | "quiz">("choose");
+  const [resetSent, setResetSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [awaitingConfirm, setAwaitingConfirm] = useState(false);
   const [creatingMsg, setCreatingMsg] = useState(0);
   const [creatingReady, setCreatingReady] = useState(false);
 
@@ -301,7 +304,7 @@ export function OnboardingScreen() {
       const result = await signInOrUp(
         email.trim().toLowerCase(),
         password,
-        haveAccount ? "sign-in" : "sign-up",
+        awaitingConfirm ? "sign-in" : "sign-up",
       );
       if (result.error) {
         setError(result.error);
@@ -309,7 +312,7 @@ export function OnboardingScreen() {
       }
       if (result.needsConfirmation) {
         setError(t("flow.confirmEmail"));
-        setHaveAccount(true);
+        setAwaitingConfirm(true);
         return;
       }
     }
@@ -336,6 +339,53 @@ export function OnboardingScreen() {
       return;
     }
     completeOnboarding();
+  };
+
+  const signInExisting = async () => {
+    setError(null);
+    if (!supabaseConfigured) {
+      setError(t("flow.cloudMissing"));
+      return;
+    }
+    if (!isValidEmail(email)) {
+      setError(t("onboarding.emailInvalid"));
+      return;
+    }
+    if (password.length < 8) {
+      setError(t("flow.passwordShort"));
+      return;
+    }
+    setBusy(true);
+    const result = await signInOrUp(email.trim().toLowerCase(), password, "sign-in");
+    setBusy(false);
+    if (result.error) {
+      setError(result.error);
+      return;
+    }
+    if (result.needsConfirmation) {
+      setError(t("flow.confirmEmail"));
+      return;
+    }
+    if (useAppStore.getState().onboardingComplete) return;
+    setGate("quiz");
+  };
+
+  const sendReset = async () => {
+    setError(null);
+    setResetSent(false);
+    if (!isValidEmail(email)) {
+      setError(t("flow.forgotNeedEmail"));
+      return;
+    }
+    if (!supabaseConfigured) {
+      setError(t("flow.cloudMissing"));
+      return;
+    }
+    setBusy(true);
+    const message = await sendPasswordReset(email.trim().toLowerCase());
+    setBusy(false);
+    if (message) setError(message);
+    else setResetSent(true);
   };
 
   const questionIndex = step >= 1 && step <= 4 ? step : 0;
@@ -367,7 +417,72 @@ export function OnboardingScreen() {
         </>
       ) : null}
 
-      {step === 0 ? (
+      {step === 0 && gate === "choose" ? (
+        <>
+          <h1 className="mt-4 font-display text-title1">{t("flow.accountFirstTitle")}</h1>
+          <p className="mt-2 font-sans text-body text-muted-foreground">{t("flow.accountFirstBody")}</p>
+          <div className="mt-6 flex flex-wrap gap-2">
+            {LANGUAGES.map((lang) => (
+              <Chip
+                key={lang.id}
+                selected={language === lang.id}
+                onClick={() => setLanguage(lang.id as AppLanguage)}
+              >
+                {lang.nativeName}
+              </Chip>
+            ))}
+          </div>
+          <div className="mt-8 flex flex-col gap-2">
+            <Button onClick={() => { setError(null); setGate("signin"); }}>
+              {t("flow.haveAccount")}
+            </Button>
+            <Button variant="secondary" onClick={() => { setError(null); setGate("quiz"); }}>
+              {t("flow.newHere")}
+            </Button>
+          </div>
+        </>
+      ) : null}
+
+      {step === 0 && gate === "signin" ? (
+        <>
+          <h1 className="mt-4 font-display text-title1">{t("flow.signInTitle")}</h1>
+          <p className="mt-2 font-sans text-body text-muted-foreground">{t("flow.signInBody")}</p>
+          <label className="mt-6 block font-sans text-caption">
+            {t("onboarding.email")}
+            <input
+              type="email"
+              value={email}
+              autoComplete="email"
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setResetSent(false);
+              }}
+              className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 font-sans text-body"
+            />
+          </label>
+          <label className="mt-4 block font-sans text-caption">
+            {t("flow.password")}
+            <input
+              type="password"
+              value={password}
+              autoComplete="current-password"
+              onChange={(e) => setPassword(e.target.value)}
+              className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 font-sans text-body"
+            />
+          </label>
+          <button
+            type="button"
+            className="mt-3 font-sans text-caption text-link underline"
+            disabled={busy}
+            onClick={() => void sendReset()}
+          >
+            {t("flow.forgotPassword")}
+          </button>
+          {resetSent ? <p className="mt-3 font-sans text-body">{t("flow.forgotSent")}</p> : null}
+        </>
+      ) : null}
+
+      {step === 0 && gate === "quiz" ? (
         <>
           <h1 className="mt-4 font-display text-title1">{t("flow.welcomeTitle")}</h1>
           <p className="mt-2 font-sans text-body text-muted-foreground">{t("flow.welcomeBody")}</p>
@@ -728,22 +843,14 @@ export function OnboardingScreen() {
               <input
                 type="password"
                 value={password}
-                autoComplete={haveAccount ? "current-password" : "new-password"}
+                autoComplete="new-password"
                 onChange={(e) => setPassword(e.target.value)}
                 className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 font-sans text-body"
               />
               <span className="mt-1 block text-muted-foreground">{t("flow.passwordHint")}</span>
             </label>
           ) : null}
-          {supabaseConfigured ? (
-            <button
-              type="button"
-              className="mt-3 font-sans text-caption text-link underline"
-              onClick={() => setHaveAccount((v) => !v)}
-            >
-              {haveAccount ? t("flow.needAccount") : t("flow.haveAccount")}
-            </button>
-          ) : (
+          {supabaseConfigured ? null : (
             <p className="mt-4 font-sans text-caption text-muted-foreground">{t("flow.cloudMissing")}</p>
           )}
           <label className="mt-4 block font-sans text-caption">
@@ -804,7 +911,36 @@ export function OnboardingScreen() {
               {t("onboarding.back")}
             </Button>
           ) : null}
-          {step === 0 ? (
+          {step === 0 && gate === "quiz" ? (
+            <Button
+              variant="secondary"
+              className="flex-1"
+              onClick={() => {
+                setError(null);
+                setGate("choose");
+              }}
+            >
+              {t("onboarding.back")}
+            </Button>
+          ) : null}
+          {step === 0 && gate === "signin" ? (
+            <>
+              <Button
+                variant="secondary"
+                className="flex-1"
+                onClick={() => {
+                  setError(null);
+                  setGate("choose");
+                }}
+              >
+                {t("onboarding.back")}
+              </Button>
+              <Button className="flex-1" disabled={busy} onClick={() => void signInExisting()}>
+                {t("flow.signInCta")}
+              </Button>
+            </>
+          ) : null}
+          {step === 0 && gate === "quiz" ? (
             <Button
               className="flex-1"
               onClick={() => {
