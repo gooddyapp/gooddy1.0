@@ -296,7 +296,7 @@ export const fi: Dictionary = {
     consentMissing: "Suostumus: Ei hyväksytty",
     reviewConsent: "Tarkista suostumus",
     privacyDisclaimer:
-      "Hyvinvointivinkit ovat yleistä tietoa, eivät lääketieteellistä neuvontaa, diagnoosia tai ehkäisyä. Kirjaukset pysyvät tällä laitteella eikä niitä myydä. Puhelinsovellus voi ladata yhden Google-mainoksen. Pyyntö ei sisällä kiertoasi eikä sähköpostiasi.",
+      "Hyvinvointivinkit ovat yleistä tietoa, eivät lääketieteellistä neuvontaa, diagnoosia tai ehkäisyä. Kirjaukset pysyvät tällä laitteella eikä niitä myydä.",
     deleteAll: "Poista tilini ja kaikki tiedot",
     deleteConfirm: "Tämä poistaa profiilin, sähköpostin, kiertokirjaukset, päiväkirjan, tavat ja tavoitteet tältä laitteelta. Toimintoa ei voi perua.",
     confirmDelete: "Poista tili",

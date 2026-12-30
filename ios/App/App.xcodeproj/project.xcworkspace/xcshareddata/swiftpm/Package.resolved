@@ -1,5 +1,4 @@
 {
-  "originHash" : "84d17a1217b6ca381bd70db0af5f2a6bec6b782bb03f63cec35756c5cb68da17",
   "pins" : [
     {
       "identity" : "capacitor-swift-pm",
@@ -8,33 +7,6 @@
       "state" : {
         "revision" : "b945758eaf3f034cea377e3138a60611cb40a88b",
         "version" : "8.6.2"
-      }
-    },
-    {
-      "identity" : "engine",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/webview-native-ui/engine.git",
-      "state" : {
-        "revision" : "23b0e67f7524ace9cabc879cb39baff5819a483d",
-        "version" : "1.2.0"
-      }
-    },
-    {
-      "identity" : "swift-package-manager-google-mobile-ads",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/googleads/swift-package-manager-google-mobile-ads.git",
-      "state" : {
-        "revision" : "d1fa1f5c1dfe3b43d56c73f4de388ad3316618bc",
-        "version" : "13.11.0"
-      }
-    },
-    {
-      "identity" : "swift-package-manager-google-user-messaging-platform",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/googleads/swift-package-manager-google-user-messaging-platform.git",
-      "state" : {
-        "revision" : "13b248eaa73b7826f0efb1bcf455e251d65ecb1b",
-        "version" : "3.1.0"
       }
     }
   ],
