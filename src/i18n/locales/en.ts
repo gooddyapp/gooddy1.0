@@ -296,7 +296,7 @@ export const en: Dictionary = {
     consentMissing: "Consent: Not accepted",
     reviewConsent: "Review consent",
     privacyDisclaimer:
-      "Wellness notes are educational, not medical advice, diagnosis, or contraception. Your logs stay on this device and are not sold. The phone app may load one Google banner. That request does not include your cycle or email.",
+      "Wellness notes are educational, not medical advice, diagnosis, or contraception. Your logs stay on this device and are not sold.",
     deleteAll: "Delete my account and all data",
     deleteConfirm: "This removes your profile, email, cycle logs, journal, habits, and goals from this device. It cannot be undone.",
     confirmDelete: "Delete account",

@@ -296,7 +296,7 @@ export const es: Dictionary = {
     consentMissing: "Consentimiento: No aceptado",
     reviewConsent: "Revisar consentimiento",
     privacyDisclaimer:
-      "Los consejos son educativos, no un consejo médico, un diagnóstico ni anticoncepción. Tus registros se quedan en este dispositivo y no se venden. La app del teléfono puede cargar un anuncio de Google. Ese pedido no incluye tu ciclo ni tu correo.",
+      "Los consejos son educativos, no un consejo médico, un diagnóstico ni anticoncepción. Tus registros se quedan en este dispositivo y no se venden.",
     deleteAll: "Eliminar mi cuenta y todos los datos",
     deleteConfirm: "Esto borra tu perfil, correo, registros del ciclo, diario, hábitos y metas de este dispositivo. No se puede deshacer.",
     confirmDelete: "Eliminar cuenta",

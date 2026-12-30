@@ -19,7 +19,6 @@ import { deliverDueReminders, planReminders } from "@/lib/reminders";
 import { startCloudSync } from "@/lib/cloud";
 import { shouldAutoShowCheckIn } from "@/lib/checkIn";
 import { LOCALE_TAGS } from "@/i18n";
-import { AdBanner } from "@/components/AdBanner";
 import { PasswordRecovery } from "@/components/PasswordRecovery";
 import { ageFromBirthday, MIN_SIGNUP_AGE } from "@/lib/age";
 
@@ -171,7 +170,6 @@ export default function App() {
               <SettingsScreen theme={theme} onThemeChange={setTheme} />
             ) : null}
           </main>
-          <AdBanner paused={periodEditor || checkInOpen || bodyLogOpen} />
           <TabBar tab={tab} onChange={setTab} hidden={hiddenTabs} />
         </div>
         {periodEditor ? <PeriodEditor onClose={() => setPeriodEditor(false)} /> : null}

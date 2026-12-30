@@ -1,7 +1,7 @@
 export const LEGAL = {
   privacy: {
     title: "Privacy policy",
-    updated: "24 November 2026",
+    updated: "30 December 2026",
     sections: [
       {
         heading: "Who we are",
@@ -24,10 +24,6 @@ export const LEGAL = {
         body: "A copy stays on your phone or in this browser until you delete it. If you create an account, a private copy is stored for your sign-in (Supabase), sent over HTTPS, and not sold. Those servers may be outside your country, including in the United States. If you never create an account, that copy is not made.",
       },
       {
-        heading: "Ads",
-        body: "The phone apps can show one Google AdMob banner. We request a non-personalized ad. We do not send your cycle, symptoms, birthday, weight, journal, or email to choose the ad, and we do not use health information to track you across other apps. Google may receive device and network information, such as an IP address, to deliver and measure the banner. These website pages do not show that banner.",
-      },
-      {
         heading: "Other services",
         body: "The app may request typefaces from Google Fonts. That request does not include your cycle or email. Reminders stay off until you enable them. Apple or Google then delivers the notification you asked for.",
       },
@@ -47,7 +43,7 @@ export const LEGAL = {
   },
   terms: {
     title: "Terms",
-    updated: "24 November 2026",
+    updated: "30 December 2026",
     sections: [
       {
         heading: "Agreement",
@@ -68,10 +64,6 @@ export const LEGAL = {
       {
         heading: "Your content and account",
         body: "You keep what you log. You let gooddy store it only to run the service, including a private account copy if you create one. You are responsible for the email and password. Do not submit someone else’s health information unless you are allowed to.",
-      },
-      {
-        heading: "Ads",
-        body: "The phone apps may show one non-personalized banner. Health information is not used to choose ads.",
       },
       {
         heading: "License",

@@ -296,7 +296,7 @@ export const tr: Dictionary = {
     consentMissing: "Onay: Kabul edilmedi",
     reviewConsent: "Onayı gözden geçir",
     privacyDisclaimer:
-      "İyi his notları genel bilgidir. Tıbbi tavsiye, tanı ya da korunma yöntemi değildir. Kayıtların bu cihazda kalır ve satılmaz. Telefon uygulaması bir Google reklamı yükleyebilir. O istek döngünü ya da e-postanı içermez.",
+      "İyi his notları genel bilgidir. Tıbbi tavsiye, tanı ya da korunma yöntemi değildir. Kayıtların bu cihazda kalır ve satılmaz.",
     deleteAll: "Hesabımı ve tüm verileri sil",
     deleteConfirm: "Bu, profilini, e-postanı, döngü kayıtlarını, günlüğü, alışkanlıkları ve hedefleri bu cihazdan siler. Geri alınamaz.",
     confirmDelete: "Hesabı sil",
