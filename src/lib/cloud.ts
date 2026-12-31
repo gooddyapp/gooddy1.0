@@ -12,6 +12,12 @@ export function authRedirectTo(): string {
 
 let applyingRemote = false;
 let pushTimer: number | null = null;
+/**
+ * Account whose cloud copy has been read (or confirmed empty) this session.
+ * Nothing is saved for an account until then, so a failed read can never
+ * lead to the cloud copy being overwritten.
+ */
+let readyUserId: string | null = null;
 const recoveryWaiters = new Set<() => void>();
 
 export function subscribePasswordRecovery(cb: () => void): () => void {
@@ -124,7 +130,7 @@ async function pushNow(): Promise<string | null> {
   if (!supabase || applyingRemote) return null;
   const { data } = await supabase.auth.getSession();
   const user = data.session?.user;
-  if (!user) return null;
+  if (!user || user.id !== readyUserId) return null;
   const { error } = await supabase.from("user_state").upsert({
     user_id: user.id,
     state: persistedState(),
@@ -152,7 +158,13 @@ async function pullOrPush() {
     .select("state")
     .eq("user_id", user.id)
     .maybeSingle();
-  if (error || !data?.state) {
+  if (error) {
+    // Unknown is not empty: keep the cloud copy and block saving until a read works.
+    readyUserId = null;
+    return;
+  }
+  readyUserId = user.id;
+  if (!data?.state) {
     await pushNow();
     return;
   }
