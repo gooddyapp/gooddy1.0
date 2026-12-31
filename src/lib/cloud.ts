@@ -2,6 +2,7 @@ import { Capacitor } from "@capacitor/core";
 import type { AppData } from "@/types";
 import { supabase } from "@/lib/supabase";
 import { useAppStore } from "@/store/useAppStore";
+import { dataChanged, mergeData, readSync, sameInstant, writeSync } from "@/lib/syncState";
 
 /** Opens the installed app. The ad website is not part of confirmation. */
 export const APP_AUTH_CALLBACK = "gooddy://auth/callback";
@@ -18,6 +19,10 @@ let pushTimer: number | null = null;
  * lead to the cloud copy being overwritten.
  */
 let readyUserId: string | null = null;
+/** Counts local edits, to notice ones made while a request is running. */
+let localEdits = 0;
+/** Set while the account is being deleted, so nothing is saved or restored. */
+let wiping = false;
 const recoveryWaiters = new Set<() => void>();
 
 export function subscribePasswordRecovery(cb: () => void): () => void {
@@ -112,6 +117,7 @@ export async function signInOrUp(
   mode: "sign-up" | "sign-in",
 ): Promise<{ error: string | null; needsConfirmation: boolean }> {
   if (!supabase) return { error: "Supabase is not configured.", needsConfirmation: false };
+  wiping = false;
   const auth =
     mode === "sign-in"
       ? await supabase.auth.signInWithPassword({ email, password })
@@ -127,54 +133,101 @@ export async function signInOrUp(
 }
 
 async function pushNow(): Promise<string | null> {
-  if (!supabase || applyingRemote) return null;
+  if (!supabase || applyingRemote || wiping) return null;
   const { data } = await supabase.auth.getSession();
   const user = data.session?.user;
   if (!user || user.id !== readyUserId) return null;
+  const editsSaved = localEdits;
+  const savedAt = new Date().toISOString();
   const { error } = await supabase.from("user_state").upsert({
     user_id: user.id,
     state: persistedState(),
-    updated_at: new Date().toISOString(),
+    updated_at: savedAt,
   });
-  return error ? error.message : null;
+  if (error) return error.message;
+  if (!wiping) writeSync({ userId: user.id, base: savedAt, dirty: localEdits !== editsSaved });
+  return null;
+}
+
+/** Remember, across restarts, that the phone has changes the cloud lacks. */
+async function markUnsaved() {
+  localEdits += 1;
+  const record = readSync();
+  if (record) {
+    if (!record.dirty) writeSync({ ...record, dirty: true });
+    return;
+  }
+  if (!supabase) return;
+  const { data } = await supabase.auth.getSession();
+  const user = data.session?.user;
+  if (user && !wiping && !readSync()) writeSync({ userId: user.id, base: null, dirty: true });
+}
+
+/** Read first if that has not worked yet; otherwise send anything still unsaved. */
+async function resync() {
+  if (!supabase || wiping) return;
+  const { data } = await supabase.auth.getSession();
+  const user = data.session?.user;
+  if (!user) return;
+  if (user.id !== readyUserId) await pullOrPush();
+  else if (readSync()?.dirty) await pushNow();
 }
 
 function schedulePush() {
-  if (applyingRemote || !supabase) return;
+  if (applyingRemote || !supabase || wiping) return;
+  void markUnsaved();
   if (pushTimer != null) window.clearTimeout(pushTimer);
   pushTimer = window.setTimeout(() => {
     pushTimer = null;
-    void pushNow();
+    void resync();
   }, 800);
 }
 
 async function pullOrPush() {
-  if (!supabase) return;
+  if (!supabase || wiping) return;
   const { data: sessionData } = await supabase.auth.getSession();
   const user = sessionData.session?.user;
   if (!user) return;
+  const editsBefore = localEdits;
   const { data, error } = await supabase
     .from("user_state")
-    .select("state")
+    .select("state, updated_at")
     .eq("user_id", user.id)
     .maybeSingle();
+  if (wiping) return;
   if (error) {
     // Unknown is not empty: keep the cloud copy and block saving until a read works.
     readyUserId = null;
     return;
   }
+  // An overlapping read already finished and edits followed; this answer may be old.
+  if (readyUserId === user.id && localEdits !== editsBefore) return;
   readyUserId = user.id;
   if (!data?.state) {
     await pushNow();
     return;
   }
+  const cloudState = data.state as AppData;
+  const cloudTime = data.updated_at as string;
+  const record = readSync();
+  const unsaved = record?.userId === user.id && record.dirty;
+  if (unsaved && sameInstant(record.base, cloudTime)) {
+    // Only the phone changed since they last matched.
+    await pushNow();
+    return;
+  }
   applyingRemote = true;
-  useAppStore.getState().hydrateFromCloud(data.state as AppData);
+  useAppStore
+    .getState()
+    .hydrateFromCloud(unsaved ? mergeData(cloudState, persistedState()) : cloudState);
   applyingRemote = false;
+  if (unsaved) await pushNow();
+  else writeSync({ userId: user.id, base: cloudTime, dirty: false });
 }
 
 async function completeAuthFromUrl(url: string) {
   if (!supabase || !url.startsWith("gooddy:")) return;
+  wiping = false;
   let parsed: URL;
   try {
     parsed = new URL(url);
@@ -205,7 +258,15 @@ async function completeAuthFromUrl(url: string) {
 export function startCloudSync(): () => void {
   if (!supabase) return () => undefined;
   void pullOrPush();
-  const unsubStore = useAppStore.subscribe(() => schedulePush());
+  const unsubStore = useAppStore.subscribe((next, prev) => {
+    if (dataChanged(next, prev)) schedulePush();
+  });
+  const onOnline = () => void resync();
+  const onVisible = () => {
+    if (document.visibilityState === "visible") void resync();
+  };
+  window.addEventListener("online", onOnline);
+  document.addEventListener("visibilitychange", onVisible);
   const { data } = supabase.auth.onAuthStateChange((event) => {
     if (event === "PASSWORD_RECOVERY") notifyPasswordRecovery();
     if (event === "SIGNED_IN" || event === "INITIAL_SESSION" || event === "PASSWORD_RECOVERY") {
@@ -227,14 +288,25 @@ export function startCloudSync(): () => void {
   }
   return () => {
     unsubStore();
+    window.removeEventListener("online", onOnline);
+    document.removeEventListener("visibilitychange", onVisible);
     data.subscription.unsubscribe();
     removeDeepLink?.();
     if (pushTimer != null) window.clearTimeout(pushTimer);
   };
 }
 
+function stopSyncForWipe() {
+  wiping = true;
+  readyUserId = null;
+  if (pushTimer != null) window.clearTimeout(pushTimer);
+  pushTimer = null;
+  writeSync(null);
+}
+
 export async function wipeCloudAndSignOut() {
   if (!supabase) return;
+  stopSyncForWipe();
   const { error } = await supabase.rpc("delete_own_account");
   if (error) {
     const { data } = await supabase.auth.getSession();
